@@ -1,0 +1,46 @@
+{
+  "name": "connection-terminal",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Mobile remote development workbench for Windows with editor, previews, tasks and persistent ConPTY terminals",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node agent/main.mjs start",
+    "pair": "node agent/main.mjs pair",
+    "devices": "node agent/main.mjs devices",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "test:pty": "node tests/windows-pty.mjs",
+    "test:browser": "node tests/browser-smoke.mjs",
+    "test:input": "node tests/browser-input.mjs",
+    "test:workbench": "node tests/browser-workbench.mjs",
+    "test:tasks": "node tests/workbench-tools.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "android:assets": "node scripts/sync-android-assets.mjs",
+    "check": "node scripts/check.mjs",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Release.ps1"
+  },
+  "dependencies": {
+    "@codemirror/lang-css": "6.3.1",
+    "@codemirror/lang-html": "6.4.12",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lang-markdown": "6.5.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/theme-one-dark": "6.1.3",
+    "@xterm/addon-serialize": "0.15.0-beta.256",
+    "@xterm/headless": "6.1.0-beta.256",
+    "@xterm/xterm": "6.1.0-beta.256",
+    "codemirror": "6.0.2",
+    "dompurify": "3.4.17",
+    "esbuild-wasm": "0.28.2",
+    "katex": "0.19.1",
+    "marked": "18.1.2",
+    "node-pty": "1.1.0-beta42",
+    "pdfjs-dist": "6.5.438",
+    "ws": "8.21.0"
+  }
+}

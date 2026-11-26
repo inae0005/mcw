@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import net from 'node:net';
+
+test('actual CLI starts, issues pairing code, lists devices and stops cleanly', { timeout: 20000, skip: process.platform !== 'win32' }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'connection-cli-'));
+  const probe = net.createServer();
+  await new Promise(done => probe.listen(0, '127.0.0.1', done));
+  const port = probe.address().port; await new Promise(done => probe.close(done));
+  const entry = resolve('agent/main.mjs');
+  const child = spawn(process.execPath, [entry, 'start', '--port', String(port), '--data-dir', dir], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let exited = false;
+  const exit = new Promise(resolve => child.once('exit', code => { exited = true; resolve(code); }));
+  t.after(async () => { if (!exited) child.kill(); await exit; rmSync(dir, { recursive: true, force: true }); });
+  let output = ''; let errors = '';
+  child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+  child.stdout.on('data', text => { output += text; }); child.stderr.on('data', text => { errors += text; });
+  const deadline = Date.now() + 10000;
+  while (!output.includes('已启动') && !exited && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+  assert.match(output, /已启动/, errors);
+  const run = async command => promisify(execFile)(process.execPath, [entry, command, '--data-dir', dir], { windowsHide: true });
+  const paired = await run('pair'); assert.match(paired.stdout, /配对码/);
+  await run('devices'); await run('stop');
+  assert.equal(await exit, 0); assert.equal(errors, '');
+});
+
+test('CLI sets a password through stdin and starts password mode without printing the secret', { timeout: 20000, skip: process.platform !== 'win32' }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'connection-password-cli-'));
+  const secret = 'cli-login-test-42'; const entry = resolve('agent/main.mjs');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const setup = spawn(process.execPath, [entry, 'set-password', '--data-dir', dir], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  let setupOutput = ''; setup.stdout.on('data', c => { setupOutput += c; }); setup.stderr.on('data', c => { setupOutput += c; });
+  const setupExit = new Promise(resolve => setup.once('exit', resolve)); setup.stdin.end(secret + '\n');
+  assert.equal(await setupExit, 0, setupOutput); assert.ok(!setupOutput.includes(secret));
+  assert.ok(!readFileSync(join(dir, 'password.json'), 'utf8').includes(secret));
+  const probe = net.createServer(); await new Promise(done => probe.listen(0, '127.0.0.1', done));
+  const port = probe.address().port; await new Promise(done => probe.close(done));
+  const child = spawn(process.execPath, [entry, 'start', '--port', String(port), '--data-dir', dir], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let exited = false; const exit = new Promise(resolve => child.once('exit', code => { exited = true; resolve(code); }));
+  t.after(async () => { if (!exited) child.kill(); await exit; });
+  let output = ''; child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8'); child.stdout.on('data', c => { output += c; }); child.stderr.on('data', c => { output += c; });
+  const deadline = Date.now() + 10000;
+  while (!output.includes('登录方式：固定密码') && !exited && Date.now() < deadline) await new Promise(r => setTimeout(r, 40));
+  assert.match(output, /登录方式：固定密码/); assert.ok(!output.includes(secret)); assert.ok(!output.includes('配对码（5 分钟'));
+  await promisify(execFile)(process.execPath, [entry, 'stop', '--data-dir', dir], { windowsHide: true });
+  assert.equal(await exit, 0);
+});

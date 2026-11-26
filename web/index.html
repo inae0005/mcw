@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#282c34">
+  <meta name="description" content="从手机连接你的 Windows 命令行，随时回到正在运行的会话。">
+  <title>Connection · 手机开发工作台</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./vendor/xterm.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./workbench.css">
+  <link rel="stylesheet" href="./vendor/katex.min.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="sidebar-toggle" class="icon-button mobile-only" aria-label="展开或收起会话列表" aria-expanded="false" aria-controls="sidebar">☰</button>
+    <a class="brand" href="#"><span class="brand-icon">&gt;_</span><span>Connection<small>你的电脑，随身终端</small></span></a>
+    <span id="status" class="status" role="status">未连接</span>
+    <button id="theme-toggle" class="small-button" title="切换深色或浅色主题">浅色</button>
+    <button id="connect-button" class="small-button" hidden>连接</button>
+    <button id="disconnect-button" class="small-button" hidden>断开</button>
+  </header>
+  <main class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="section-label">工作空间 <span id="session-count">0 / 8</span></div>
+      <button id="new-session" class="primary full" disabled>＋ 新建会话</button>
+      <button id="open-project" class="full project-button" disabled>打开项目文件夹</button>
+      <div id="session-list" class="session-list"><p class="subtle">连接后，你的会话会显示在这里。</p></div>
+      <div class="sidebar-bottom">
+        <p id="device-label" class="subtle">尚未登录</p>
+        <button id="devices-button" class="text-button" disabled>管理已授权设备</button>
+        <button id="settings-button" class="text-button">显示与连接设置</button>
+        <button id="install-button" class="text-button" hidden>安装到主屏幕</button>
+        <p class="footnote">断开连接会保留会话。<br>退出 Agent 会结束所有会话。</p>
+      </div>
+    </aside>
+    <section class="workspace">
+      <section id="welcome" class="welcome">
+        <span class="eyebrow">WINDOWS ↔ ANDROID</span>
+        <h1>把终端<br><span>带在身边。</span></h1>
+        <p class="welcome-description">运行命令、查看输出。离开一会儿，再回到同一个会话。</p>
+        <form id="pair-form" class="card">
+          <h2>连接你的电脑</h2>
+          <label id="server-field" hidden>电脑地址<input id="server-url" type="url" placeholder="https://电脑名.tailnet.ts.net" autocomplete="url"></label>
+          <label>这台设备的名称<input id="device-name" maxlength="60" placeholder="例如：我的安卓手机" value="我的设备" required></label>
+          <label>登录密码<input id="login-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="输入电脑端设置的固定密码" required></label>
+          <button class="primary full" id="pair-submit" type="submit">登录并连接 →</button>
+          <p class="footnote">首次输入密码后记住此设备，断线自动重连。手机和电脑仍需连接同一个 Tailscale 网络。</p>
+        </form>
+        <div id="paired-welcome" class="card" hidden><h2>已记住此设备</h2><p class="subtle">连接后选择已有会话，或者新建一个 PowerShell。</p><button id="welcome-connect" class="primary full">连接电脑 →</button></div>
+      </section>
+      <section id="terminal-panel" class="terminal-panel" hidden>
+        <div id="terminal-tabs" class="terminal-tabs" role="tablist" aria-label="终端标签"></div>
+        <div class="terminal-heading"><div class="terminal-caption"><strong id="terminal-title">PowerShell</strong><small id="terminal-meta"></small></div><div class="terminal-actions"><button id="return-workbench" class="small-button" hidden>返回工作台</button><button id="claim-button" class="small-button" hidden>接管</button><button id="terminal-tui-toggle" class="small-button" aria-pressed="false" title="适用于 Codex、Claude 等全屏终端界面">TUI</button><button id="composer-toggle" class="small-button" aria-pressed="true" title="显示或隐藏命令编辑框">编辑</button><button id="focus-toggle" class="small-button" aria-pressed="false">专注</button><button id="terminal-menu-button" class="small-button" aria-label="终端显示设置与更多操作">更多</button></div></div>
+        <div id="terminal-viewport" tabindex="-1" aria-label="终端区域，宽屏模式可左右滚动"><div id="terminal" aria-label="远程终端"></div></div>
+        <div id="control-status" class="control-status">等待会话…</div>
+        <div class="input-tools"><div id="keybar" class="keybar" aria-label="终端快捷键"><button data-key="slash" title="打开 / 命令菜单">/</button><button data-key="esc">Esc</button><button data-key="up">↑</button><button data-key="down">↓</button><button data-key="left">←</button><button data-key="right">→</button><button data-key="enter">Enter</button><button data-key="tab">Tab</button><button data-key="shift-tab">⇧Tab</button><button data-key="backspace" aria-label="退格">⌫</button><button data-key="ctrlc">Ctrl+C</button><button data-key="ctrlz">Ctrl+Z</button><button data-key="ctrld">Ctrl+D</button><button data-key="home">Home</button><button data-key="end">End</button></div><button id="hide-keyboard" class="small-button" aria-label="收起软键盘" title="收起软键盘">收起</button></div>
+        <div id="composer" class="composer"><textarea id="command-input" rows="1" wrap="soft" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="编辑命令，支持中文，输入 / 实时筛选" aria-label="编辑命令"></textarea><button id="type-command" class="small-button" title="直接键入到终端（不按回车），适合搜索或筛选选项">键入</button><button id="send-command" class="primary">发送 ↵</button></div>
+      </section>
+      <div id="empty-state" class="empty-state" hidden><span class="brand-icon large">&gt;_</span><h2>电脑已连接</h2><p class="subtle">选择左侧会话，或开始一个新的终端。</p><button id="empty-create" class="primary">＋ 新建会话</button></div>
+    </section>
+  </main>
+  <button id="sidebar-backdrop" class="sidebar-backdrop" aria-label="关闭会话列表" hidden></button>
+  <div id="toast" class="toast" role="alert" hidden></div>
+  <dialog id="create-dialog"><form id="create-form"><h2>新建终端会话</h2><label>名称<input id="session-name" maxlength="60" placeholder="例如：项目开发"></label><label>命令行<select id="shell"><option value="powershell">PowerShell</option><option value="cmd">CMD</option></select></label><label for="cwd">工作目录（可选）</label><div class="input-row"><input id="cwd" placeholder="留空使用 Windows 用户主目录" spellcheck="false"><button id="browse-cwd" type="button">浏览…</button></div><p class="footnote">逐层选择电脑上的文件夹，在该目录新建终端。运行于 Agent 所在的 Windows 用户账户。</p><div class="dialog-actions"><button type="button" data-close="create-dialog" class="small-button">取消</button><button type="submit" class="primary">创建</button></div></form></dialog>
+  <dialog id="folder-dialog" class="folder-dialog" aria-labelledby="folder-title">
+    <div class="dialog-heading"><h2 id="folder-title">选择项目文件夹</h2><button data-close="folder-dialog" class="small-button" aria-label="关闭文件夹浏览器">关闭</button></div>
+    <div class="folder-toolbar"><button id="folder-roots" class="small-button">此电脑</button><button id="folder-up" class="small-button">上一级</button><button id="folder-refresh" class="small-button">刷新</button></div>
+    <nav id="folder-breadcrumbs" class="breadcrumbs" aria-label="文件夹路径"></nav>
+    <form id="folder-path-form" class="input-row"><input id="folder-path" aria-label="完整文件夹路径" placeholder="输入完整路径，例如 D:\Projects" spellcheck="false" autocapitalize="none"><button type="submit" class="small-button">前往</button></form>
+    <form id="folder-filter-form" class="input-row"><input id="folder-filter" type="search" maxlength="200" aria-label="筛选当前目录下的文件夹" placeholder="筛选当前层文件夹名称"><button type="submit" class="small-button">筛选</button></form>
+    <p id="folder-status" class="folder-status" role="status"></p>
+    <div id="folder-scroll" class="folder-scroll"><div id="folder-recents"></div><div id="folder-list" class="folder-list"></div><button id="folder-more" class="full" hidden>加载更多文件夹</button></div>
+    <div class="folder-footer"><p id="folder-selection" class="subtle">从盘符或用户主目录开始。</p><button id="folder-select" class="primary full" disabled>使用此文件夹</button></div>
+  </dialog>
+  <dialog id="terminal-menu"><h2>终端显示与操作</h2><p id="session-details" class="path-details"></p><label>终端字号<div class="font-controls"><button id="font-smaller" class="small-button" aria-label="缩小终端字体">A−</button><output id="font-value"></output><button id="font-larger" class="small-button" aria-label="放大终端字体">A＋</button><button id="font-reset" class="small-button">推荐字号</button></div></label><label>行宽<select id="terminal-width"><option value="auto">适应屏幕 · 按终端列数换行</option><option value="80">固定 80 列 · 左右滑动</option><option value="120">固定 120 列 · 左右滑动</option></select></label><p class="footnote">只有输入端可以调整远端列数。只读时保留对方的排版，可左右滑动；纯文本视图可以折行阅读。</p><div class="menu-actions"><button id="read-output">纯文本阅读 / 复制</button><button id="copy-button">复制终端选区</button><button id="stop-session" class="danger">结束当前会话</button></div><div class="dialog-actions"><button data-close="terminal-menu" class="primary">完成</button></div></dialog>
+  <dialog id="output-dialog" class="output-dialog"><div class="dialog-heading"><h2>终端文本快照</h2><button data-close="output-dialog" class="small-button">关闭</button></div><p class="footnote">打开时的屏幕与滚动缓冲，自动折行。最多保留 3000 行缓冲，不是完整日志。</p><pre id="output-text" tabindex="0"></pre><div class="dialog-actions"><button id="refresh-output" class="small-button">刷新快照</button><button id="copy-output" class="primary">复制全部</button></div></dialog>
+  <dialog id="devices-dialog"><h2>已授权设备</h2><p class="subtle">撤销后，该设备会立即断开，需要重新输入密码登录。</p><div id="device-list"></div><div class="dialog-actions"><button data-close="devices-dialog" class="primary">关闭</button></div></dialog>
+  <dialog id="settings-dialog"><h2>显示与连接设置</h2><label>界面主题<select id="theme-select"><option value="dark">深色 · One Dark 风格</option><option value="light">浅色 · 暖白与金黄</option></select></label><label id="mobile-input-field" hidden>手机输入方式<select id="mobile-input-mode"><option value="editor">编辑框输入 · 推荐</option><option value="direct">直接在终端输入</option></select></label><p class="footnote">手机默认点终端后在底部编辑框输入，确认候选词后发送。需要逐键操作 TUI 时可切换直接输入。</p><p id="server-description" class="path-details"></p><p class="footnote">退出登录只清除本机记录。可在设备管理中撤销旧授权。</p><button id="forget-button" class="small-button danger">退出登录 / 更换电脑</button><div class="dialog-actions"><button data-close="settings-dialog" class="primary">关闭</button></div></dialog>
+  <dialog id="confirm-dialog"><h2 id="confirm-title">确认操作</h2><p id="confirm-description" class="confirm-description"></p><div class="dialog-actions"><button id="confirm-no" class="small-button">取消</button><button id="confirm-yes" class="primary">确认</button></div></dialog>
+  <script src="./vendor/xterm.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

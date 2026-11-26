@@ -1,0 +1,14 @@
+node_modules/
+.tools/
+.connection-data/
+.connection-setup/
+artifacts/
+release/
+android/.gradle/
+android/local.properties
+android/**/build/
+android/app/src/main/assets/web/
+*.log
+*.jks
+*.keystore
+.env
