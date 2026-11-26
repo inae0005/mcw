@@ -12,7 +12,7 @@ function Write-Utf8([string]$Path, [string]$Value) {
 }
 
 $node = Find-ConnectionNode
-$pkg = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'package.json') | ConvertFrom-Json
+$pkg = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $ProjectRoot 'package.json') | ConvertFrom-Json
 $version = [string]$pkg.version
 if ($version -notmatch '^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$') {
     throw "Invalid SemVer version in package.json: $version"
@@ -21,7 +21,7 @@ $tag = "v$version"
 
 # Ensure Android versionName stays in lockstep with package.json
 $gradlePath = Join-Path $ProjectRoot 'android\app\build.gradle.kts'
-$gradleText = Get-Content -Raw -LiteralPath $gradlePath
+$gradleText = Get-Content -Raw -Encoding UTF8 -LiteralPath $gradlePath
 $gradleVersionMatch = [regex]::Match($gradleText, '(?m)^\s*versionName\s*=\s*"([^"]+)"\s*$')
 $gradleCodeMatch = [regex]::Match($gradleText, '(?m)^\s*versionCode\s*=\s*(\d+)\s*$')
 if (!$gradleVersionMatch.Success -or !$gradleCodeMatch.Success) {
@@ -66,10 +66,13 @@ if (!$SkipAndroid) {
 
 # 3. Assemble self-contained portable Windows x64 package
 Write-Host ''
-Write-Host '[2/3] Packaging portable Windows x64 release...'
+Write-Host '[2/3] Building desktop Connection.exe & packaging portable Windows x64 release...'
 $portableName = "Connection-Windows-$tag-portable"
 $portableDir = Join-Path $releaseRoot $portableName
 New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+
+& "$PSScriptRoot\Build-Desktop.ps1" -OutputExe (Join-Path $portableDir 'Connection.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Windows desktop Connection.exe build failed.' }
 
 # Bundle portable Node.js runtime so target Windows PCs need zero Node.js installation
 $runtimeDir = Join-Path $portableDir 'runtime'
@@ -150,13 +153,14 @@ Quick Start (Windows + Android over Tailscale):
 1. Install and sign in to Tailscale on both your Windows PC and Android phone:
    https://tailscale.com/download
 2. On Windows, double-click:
-   Setup-And-Start.cmd
-   - First run guides you to set a login password (8-128 characters).
-   - Automatically configures private Tailscale HTTPS forwarding (tailscale serve).
-   - Starts the Connection Windows Agent.
+   Connection.exe
+   - Set your login username (optional) and password (8-128 characters).
+   - Click "配置 Tailscale" to set up private Tailscale HTTPS forwarding.
+   - Click "启动服务" to start the Windows Agent (supports minimizing to system tray & device management).
+   (Command-line launchers Setup-And-Start.cmd / Start-Windows.cmd are also included.)
 3. On Android, install Connection-Android-$tag.apk, open Tailscale, then open Connection:
-   - Enter the HTTPS address shown by Windows (e.g. https://<pc-name>.<tailnet>.ts.net)
-   - Enter a device name and your login password.
+   - Enter the HTTPS address shown in Connection.exe (e.g. https://<pc-name>.<tailnet>.ts.net)
+   - Enter your device name, username, and password.
 
 Daily Launchers:
 - Setup-And-Start.cmd     : Guided first-time setup & start
@@ -218,7 +222,7 @@ Write-Utf8Json (Join-Path $releaseRoot 'release-manifest.json') $manifest
 $notes = "# Connection $tag`n`n"
 $changelogPath = Join-Path $ProjectRoot 'CHANGELOG.md'
 if (Test-Path -LiteralPath $changelogPath) {
-    $changelog = Get-Content -Raw -LiteralPath $changelogPath
+    $changelog = Get-Content -Raw -Encoding UTF8 -LiteralPath $changelogPath
     $escaped = [regex]::Escape($version)
     $m = [regex]::Match($changelog, "(?ms)^## \[$escaped\][^\n]*\r?\n(.*?)(?=^## \[|\z)")
     if ($m.Success) { $notes += $m.Groups[1].Value.Trim() + "`n`n" }

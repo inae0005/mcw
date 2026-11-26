@@ -3,6 +3,13 @@
 All notable changes to **Connection** are documented in this file.
 Versioning follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`), and Android `versionCode` increments monotonically with each release.
 
+## [0.8.0] - 2026-11-27
+
+### Added
+- **Windows Desktop GUI Launcher (`Connection.exe`)**:
+  - Compiled native Windows desktop frontend (`scripts/desktop/Connection.cs` via `Build-Desktop.ps1` / `Build-Desktop.cmd`) included directly at the root of the portable Windows release (`Connection-Windows-v0.8.0-portable/Connection.exe`).
+  - Provides one-click **启动服务 / 停止服务**, **用户名 + 密码设置**, **一键配置 Tailscale HTTPS 与复制手机连接地址**, **已授权手机设备管理与撤销**, live agent logs, and minimize-to-tray background operation.
+
 ## [0.7.0] - 2026-11-26
 
 ### Added

@@ -2,18 +2,18 @@
 
 从安卓手机通过 Tailscale 安全连接 Windows 电脑，编辑项目代码、预览 Markdown/数学公式/PDF、运行 Python/LaTeX，并使用支持 **Codex / Claude Code / AGY CLI** 的多标签持久命令行。
 
-当前版本：**v0.7.0（Windows Agent 0.7.0 / Android APK 0.7.0，versionCode 9）**。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v0.8.0（Windows Agent & Desktop GUI 0.8.0 / Android APK 0.8.0，versionCode 10）**。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速上手（移植即用版）
 
-如果你从 `release/v0.7.0/` 或 GitHub Releases 下载了成品包，**电脑端无需安装 Node.js 或 npm**：
+如果你从 `release/v0.8.0/` 或 GitHub Releases 下载了成品包，**电脑端无需安装 Node.js 或 npm**：
 
 1. **两端安装 Tailscale**：在 Windows 电脑和 Android 手机安装并登录同一个 Tailscale 账号（[tailscale.com/download](https://tailscale.com/download)）。
-2. **电脑端解压即用**：解压 `Connection-Windows-v0.7.0-win64-portable.zip`，双击 **`Setup-And-Start.cmd`**：
-   - 首次运行会引导设置登录用户名和密码（8–128 位）；
-   - 自动配置私有 `tailscale serve` HTTPS 转发；
-   - 启动内嵌 Node.js 的 Windows Agent 并显示手机连接地址。
-3. **手机端安装 APK**：安装 `Connection-Android-v0.7.0.apk`，打开 Tailscale 后打开 Connection，填入电脑显示的 HTTPS 地址、设备名称、用户名和密码即可连接。
+2. **电脑端双击 `Connection.exe`**：解压 `Connection-Windows-v0.8.0-win64-portable.zip`，直接双击 **`Connection.exe`**（也保留命令行入口 `Setup-And-Start.cmd`）：
+   - 在界面设置登录用户名与密码（8–128 位）；
+   - 点击 **配置 Tailscale** 自动完成私有 `tailscale serve` HTTPS 转发，并一键复制手机连接地址；
+   - 点击 **启动服务** 启动电脑端 Agent，支持最小化到系统托盘、实时日志与手机设备管理。
+3. **手机端安装 APK**：安装 `Connection-Android-v0.8.0.apk`，打开 Tailscale 后打开 Connection，填入电脑显示的 HTTPS 地址、设备名称、用户名和密码即可连接。
    - **默认启动验证 + 断线静默重连**：每次冷启动应用输入用户名与密码验证，运行期间切网/锁屏/断线全部静默重连，无需反复输入（可在设置中切换）。
    - **应用内自动更新**：手机连接后自动检测电脑端 `release/` 或 `artifacts/` 中的新版 APK，校验 SHA-256 后直接在应用内一键下载并调起系统安装。
 
@@ -43,28 +43,23 @@
 .\Build-Release.cmd
 ```
 
-生成产物位于 `release/v0.6.0/`（已在 `.gitignore` 中排除，避免大体积二进制直接进入 Git 历史）：
-- `Connection-Windows-v0.6.0-win64-portable.zip` — Windows x64 免安装便携包（内置 Node.js 与精简运行依赖）
-- `Connection-Windows-v0.6.0-portable/` — 解压即用目录
-- `Connection-Android-v0.6.0.apk` — 签名校验通过的安卓安装包
+生成产物位于 `release/v0.8.0/`（已在 `.gitignore` 中排除，避免大体积二进制直接进入 Git 历史）：
+- `Connection-Windows-v0.8.0-win64-portable.zip` — Windows x64 免安装便携包（含 `Connection.exe` 桌面控制端、内置 Node.js 与精简运行依赖）
+- `Connection-Windows-v0.8.0-portable/` — 解压即用目录
+- `Connection-Android-v0.8.0.apk` — 签名校验通过的安卓安装包
 - `SHA256SUMS.txt`、`release-manifest.json`、`RELEASE-NOTES.md`
 
 ### 推送源码并发布 GitHub Release
 
 ```powershell
-git init
-git add .
-git commit -m "Release v0.6.0"
-git tag v0.6.0
-git remote add origin https://github.com/<你的用户名>/<仓库名>.git
 git push -u origin main --tags
 
 # 使用 GitHub CLI 一键创建 Release 并上传电脑端+手机端成品包（或直接在网页 Releases 拖入）
-gh release create v0.6.0 `
-  release/v0.6.0/Connection-Windows-v0.6.0-win64-portable.zip `
-  release/v0.6.0/Connection-Android-v0.6.0.apk `
-  release/v0.6.0/SHA256SUMS.txt `
-  -F release/v0.6.0/RELEASE-NOTES.md
+gh release create v0.8.0 `
+  release/v0.8.0/Connection-Windows-v0.8.0-win64-portable.zip `
+  release/v0.8.0/Connection-Android-v0.8.0.apk `
+  release/v0.8.0/SHA256SUMS.txt `
+  -F release/v0.8.0/RELEASE-NOTES.md
 ```
 
 ## 文档

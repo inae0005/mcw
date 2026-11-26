@@ -1,6 +1,6 @@
 {
   "name": "connection-terminal",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "Mobile remote development workbench for Windows with editor, previews, tasks and persistent ConPTY terminals",
   "type": "module",

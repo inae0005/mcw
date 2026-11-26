@@ -4,6 +4,8 @@ node_modules/
 .connection-setup/
 artifacts/
 release/
+Connection.exe
+*.ico
 android/.gradle/
 android/local.properties
 android/**/build/
