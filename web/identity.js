@@ -53,9 +53,31 @@ export async function sign(message) {
   return { signature: b64(signature), encoding: 'ieee-p1363' };
 }
 const storageKey = () => `connection-device:${baseUrl()}`;
+const usernameKey = () => `connection-username:${baseUrl()}`;
+const launchModeKey = 'connection-launch-login';
+const sessionUnlockKey = 'connection-session-unlocked';
 export function savedDevice() { try { return JSON.parse(localStorage.getItem(storageKey()) || 'null'); } catch { return null; } }
 export function saveDevice(device) { localStorage.setItem(storageKey(), JSON.stringify(device)); }
-export function forgetDevice() { localStorage.removeItem(storageKey()); }
+export function forgetDevice() { localStorage.removeItem(storageKey()); clearSessionUnlocked(); }
+export function savedUsername() { return localStorage.getItem(usernameKey()) || ''; }
+export function saveUsername(value) { if (value) localStorage.setItem(usernameKey(), value); else localStorage.removeItem(usernameKey()); }
+export function launchLoginRequired() { return localStorage.getItem(launchModeKey) !== 'remember'; }
+export function setLaunchLoginRequired(required) { localStorage.setItem(launchModeKey, required ? 'launch' : 'remember'); }
+export function isSessionUnlocked() { try { return sessionStorage.getItem(sessionUnlockKey) === '1'; } catch { return false; } }
+export function markSessionUnlocked() { try { sessionStorage.setItem(sessionUnlockKey, '1'); } catch {} }
+export function clearSessionUnlocked() { try { sessionStorage.removeItem(sessionUnlockKey); } catch {} }
+export function appVersion() {
+  if (native && typeof window.NativeBridge.appVersion === 'function') {
+    try { return JSON.parse(window.NativeBridge.appVersion()); } catch {}
+  }
+  return { versionName: 'web', versionCode: 0 };
+}
+export function installNativeUpdate(pathOrUrl, sha256) {
+  if (!native || typeof window.NativeBridge.installUpdate !== 'function') {
+    throw new Error('当前客户端不支持应用内安装 APK，请从浏览器下载更新。');
+  }
+  window.NativeBridge.installUpdate(pathOrUrl, sha256);
+}
 export async function copyText(text) {
   if (native) { if (text.length > 200000) throw new Error('文字过长，请分段选择复制。'); return window.NativeBridge.copyText(text); }
   await navigator.clipboard.writeText(text);

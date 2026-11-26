@@ -10,6 +10,7 @@ import { SessionManager } from './sessions.mjs';
 import { FolderBrowser } from './folders.mjs';
 import { LoginPassword } from './password.mjs';
 import { Workbench } from './workbench.mjs';
+import { publicUpdateInfo, resolveLocalApk } from './update.mjs';
 
 const require = createRequire(import.meta.url);
 const { WebSocketServer, WebSocket } = require('ws');
@@ -79,7 +80,15 @@ export async function createAgent(options = {}) {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) {
       res.setHeader('Cache-Control', 'no-store');
-      if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { name: 'Connection', version: VERSION, serverId: auth.serverId, authMode: password.configured ? 'password' : 'pairing' });
+      if (url.pathname === '/api/health' && req.method === 'GET') return json(res, 200, { name: 'Connection', version: VERSION, serverId: auth.serverId, authMode: password.configured ? 'password' : 'pairing', requireUsername: password.requireUsername });
+      if (url.pathname === '/api/update' && req.method === 'GET') return json(res, 200, publicUpdateInfo(ROOT, VERSION));
+      if (url.pathname === '/api/update/apk' && ['GET', 'HEAD'].includes(req.method)) {
+        const apk = resolveLocalApk(ROOT);
+        if (!apk.available || !apk.filePath) throw new AppError('NOT_FOUND', '电脑端暂无可推送的 APK 安装包。', 404);
+        res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive', 'Content-Length': String(apk.bytes), 'X-APK-SHA256': apk.sha256, 'Content-Disposition': `attachment; filename="${apk.fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}"`, 'Cache-Control': 'no-store' });
+        if (req.method === 'HEAD') res.end(); else createReadStream(apk.filePath).pipe(res);
+        return;
+      }
       if (url.pathname.startsWith('/api/admin/')) {
         if (!equalSecret(req.headers['x-connection-admin'], adminSecret)) throw new AppError('FORBIDDEN', '此操作只能由电脑上的管理脚本执行。', 403);
         if (req.method !== 'POST') throw new AppError('METHOD', '请使用 POST。', 405);
@@ -186,6 +195,7 @@ export async function createAgent(options = {}) {
         case 'devices': c.send({ type: 'devices', devices: auth.list() }); break;
         case 'revoke': revoked(m.deviceId); break;
         case 'ping': c.send({ type: 'pong' }); break;
+        case 'updateInfo': c.send({ type: 'updateInfo', ...publicUpdateInfo(ROOT, VERSION) }); break;
         default: throw new AppError('PROTOCOL', '未知消息类型。');
       }
     }

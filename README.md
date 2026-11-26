@@ -2,18 +2,20 @@
 
 从安卓手机通过 Tailscale 安全连接 Windows 电脑，编辑项目代码、预览 Markdown/数学公式/PDF、运行 Python/LaTeX，并使用支持 **Codex / Claude Code / AGY CLI** 的多标签持久命令行。
 
-当前版本：**v0.6.0（Windows Agent 0.6.0 / Android APK 0.6.0，versionCode 8）**。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+当前版本：**v0.7.0（Windows Agent 0.7.0 / Android APK 0.7.0，versionCode 9）**。变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速上手（移植即用版）
 
-如果你从 `release/v0.6.0/` 或 GitHub Releases 下载了成品包，**电脑端无需安装 Node.js 或 npm**：
+如果你从 `release/v0.7.0/` 或 GitHub Releases 下载了成品包，**电脑端无需安装 Node.js 或 npm**：
 
 1. **两端安装 Tailscale**：在 Windows 电脑和 Android 手机安装并登录同一个 Tailscale 账号（[tailscale.com/download](https://tailscale.com/download)）。
-2. **电脑端解压即用**：解压 `Connection-Windows-v0.6.0-win64-portable.zip`，双击 **`Setup-And-Start.cmd`**：
-   - 首次运行会引导设置登录密码（8–128 位）；
+2. **电脑端解压即用**：解压 `Connection-Windows-v0.7.0-win64-portable.zip`，双击 **`Setup-And-Start.cmd`**：
+   - 首次运行会引导设置登录用户名和密码（8–128 位）；
    - 自动配置私有 `tailscale serve` HTTPS 转发；
    - 启动内嵌 Node.js 的 Windows Agent 并显示手机连接地址。
-3. **手机端安装 APK**：安装 `Connection-Android-v0.6.0.apk`，打开 Tailscale 后打开 Connection，填入电脑显示的 HTTPS 地址、设备名称和登录密码即可连接。
+3. **手机端安装 APK**：安装 `Connection-Android-v0.7.0.apk`，打开 Tailscale 后打开 Connection，填入电脑显示的 HTTPS 地址、设备名称、用户名和密码即可连接。
+   - **默认启动验证 + 断线静默重连**：每次冷启动应用输入用户名与密码验证，运行期间切网/锁屏/断线全部静默重连，无需反复输入（可在设置中切换）。
+   - **应用内自动更新**：手机连接后自动检测电脑端 `release/` 或 `artifacts/` 中的新版 APK，校验 SHA-256 后直接在应用内一键下载并调起系统安装。
 
 > `.connection-data/` 保存你的密码哈希、已授权手机公钥和本机 Tailscale 地址，仅保存在运行目录本地，切勿上传到公开仓库。
 

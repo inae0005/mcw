@@ -27,11 +27,24 @@ try {
       input += chunk.toString('utf8');
       if (Buffer.byteLength(input) > 1024) throw new Error('密码输入过长。');
     }
-    await setLoginPassword(dataDir, input.replace(/\r?\n$/, ''));
+    const raw = input.replace(/\r?\n$/, '');
+    let username = '', password = raw;
+    if (raw.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && typeof parsed.password === 'string') {
+          password = parsed.password;
+          username = typeof parsed.username === 'string' ? parsed.username : '';
+        }
+      } catch {}
+    }
+    await setLoginPassword(dataDir, password, username);
     input = '';
     // An explicit local password change supersedes any unimported setup.
     if (dataDir === join(root, '.connection-data')) rmSync(join(root, '.connection-setup', 'password.json'), { force: true });
-    console.log('固定登录密码已保存（加盐 scrypt 校验值）。请重启 Agent 生效；旧设备需要重新登录。');
+    console.log(username.trim()
+      ? `登录账号（用户名：${username.trim()} + 加盐 scrypt 密码）已保存。请重启 Agent 生效；旧设备需要重新登录。`
+      : '固定登录密码已保存（加盐 scrypt 校验值）。请重启 Agent 生效；旧设备需要重新登录。');
   } else if (command === 'start') {
     if (process.platform !== 'win32' && process.env.CONNECTION_ALLOW_NON_WINDOWS !== '1') throw new Error('此版本的 Agent 面向 Windows 10/11。');
     if (dataDir === join(root, '.connection-data') && installPasswordSetup(join(root, '.connection-setup'), dataDir)) {

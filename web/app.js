@@ -1,4 +1,4 @@
-import { isNative, baseUrl, setBaseUrl, api, publicKey, sign, savedDevice, saveDevice, forgetDevice, copyText } from './identity.js';
+import { isNative, baseUrl, setBaseUrl, api, publicKey, sign, savedDevice, saveDevice, forgetDevice, savedUsername, saveUsername, launchLoginRequired, setLaunchLoginRequired, isSessionUnlocked, markSessionUnlocked, clearSessionUnlocked, appVersion, installNativeUpdate, copyText } from './identity.js';
 import { terminalThemes, recommendedFont, applyTheme, measureTerminal, preserveTerminalExtent, terminalText, enableTerminalPanning, trackViewport } from './display.js';
 import { FolderPicker } from './folders.js';
 import { validTerminalInput, sanitizeTerminalData, composerSubmitParts, slashSyncDiff, terminalKeyInput, InputRecovery } from './input.js';
@@ -45,6 +45,10 @@ let editorComposing = false;
 let syncedSlash = '';
 let tuiMode = false;
 let previousTuiSettings = null;
+let latestUpdate = null;
+let updateNotified = false;
+const localAppVersion = appVersion();
+const needsLaunchLogin = () => !device || (launchLoginRequired() && !isSessionUnlocked());
 
 function toast(text, duration = 6000) { $('toast').textContent = text; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, duration); }
 function status(text, kind = '') { $('status').textContent = text; $('status').className = `status ${kind}`; }
@@ -61,13 +65,14 @@ $('confirm-dialog').addEventListener('cancel', event => { event.preventDefault()
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => $(button.dataset.close).close();
 
 function refreshUi() {
+  const showLogin = needsLaunchLogin();
   document.body.classList.toggle('has-session', !!session);
-  $('pair-form').hidden = !!device;
-  $('paired-welcome').hidden = !device;
+  $('pair-form').hidden = !showLogin;
+  $('paired-welcome').hidden = showLogin;
   $('welcome').hidden = connected || !!session;
   $('terminal-panel').hidden = !session;
   $('empty-state').hidden = !connected || !!session;
-  $('connect-button').hidden = !device || connected || connecting;
+  $('connect-button').hidden = showLogin || connected || connecting;
   $('disconnect-button').hidden = !connected && !connecting && !wanted;
   $('new-session').disabled = !connected || createPending;
   $('open-project').disabled = !connected || createPending;
@@ -337,7 +342,9 @@ function handle(m) {
         const fallback = terminalGroups.activeFor(activeRole, sessions);
         if (fallback) attachSession(fallback);
       }
+      checkForUpdate(true);
       break;
+    case 'updateInfo': applyUpdateInfo(m, false); break;
     case 'sessions':
       sessions = m.sessions; terminalGroups.prune(sessions); renderSessions(); renderTerminalTabs(activeRole); workbench.applyView(); break;
     case 'snapshot': setupTerminal(m); break;
@@ -394,9 +401,11 @@ $('pair-form').onsubmit = async event => {
   event.preventDefault(); $('pair-submit').disabled = true;
   try {
     if (isNative) setBaseUrl($('server-url').value.trim());
-    const result = await api('/api/login', { password: $('login-password').value, name: $('device-name').value.trim(), publicKey: await publicKey() });
-    saveDevice(result); device = result; $('toast').hidden = true; refreshUi(); await connect();
-  } catch (e) { toast(e.code === 'NOT_FOUND' ? '电脑端仍是旧版，请先重启更新后的 Windows Agent，再使用固定密码登录。' : e.message); }
+    const username = $('login-username').value.trim();
+    const result = await api('/api/login', { username, password: $('login-password').value, name: $('device-name').value.trim(), publicKey: await publicKey() });
+    saveDevice(result); saveUsername(username); markSessionUnlocked();
+    device = result; $('toast').hidden = true; refreshUi(); await connect();
+  } catch (e) { toast(e.code === 'NOT_FOUND' ? '电脑端仍是旧版，请先重启更新后的 Windows Agent，再使用账号密码登录。' : e.message); }
   finally { $('login-password').value = ''; $('pair-submit').disabled = false; }
 };
 $('connect-button').onclick = connect; $('welcome-connect').onclick = connect; $('disconnect-button').onclick = disconnect;
@@ -538,12 +547,86 @@ function renderDevices(list) {
     $('device-list').append(row);
   }
 }
+function formatVersionText() {
+  const phone = isNative ? `v${localAppVersion.versionName} (build ${localAppVersion.versionCode})` : '浏览器网页版';
+  const agent = latestUpdate?.agentVersion ? `v${latestUpdate.agentVersion}` : (connected ? '已连接' : '未连接');
+  return `手机端：${phone}\n电脑端：${agent}`;
+}
+function hasNewerApk(info) {
+  if (!isNative || !info?.apk?.available) return false;
+  if (Number(info.apk.versionCode) > Number(localAppVersion.versionCode)) return true;
+  return false;
+}
+function applyUpdateInfo(info, silent) {
+  latestUpdate = info;
+  const newer = hasNewerApk(info);
+  $('update-button').hidden = !newer;
+  if (newer) $('update-button').textContent = `新版 v${info.apk.versionName}`;
+  $('install-update-button').hidden = !newer;
+  if (newer) {
+    const mb = (info.apk.bytes / (1024 * 1024)).toFixed(2);
+    $('update-status').textContent = `${formatVersionText()}\n发现新版 APK：v${info.apk.versionName} (build ${info.apk.versionCode} · ${mb} MB)`;
+    if (!silent || !updateNotified) {
+      updateNotified = true;
+      toast(`发现新版客户端 v${info.apk.versionName}，可点击顶部“新版”直接应用内更新。`, 8000);
+    }
+  } else if (info?.apk?.available) {
+    $('update-status').textContent = `${formatVersionText()}\n当前已是最新版本（电脑端安装包 v${info.apk.versionName}）。`;
+    if (!silent) toast('当前已是最新版本。');
+  } else {
+    $('update-status').textContent = `${formatVersionText()}\n电脑端暂未发现可推送的 APK（运行 Build-Release.cmd 后即可应用内更新）。`;
+    if (!silent) toast('电脑端暂无新 APK 安装包。');
+  }
+}
+async function checkForUpdate(silent = false) {
+  if (!baseUrl()) {
+    $('update-status').textContent = `${formatVersionText()}\n请先填写电脑地址再检查更新。`;
+    return;
+  }
+  if (!silent) $('update-status').textContent = `${formatVersionText()}\n正在检查更新…`;
+  try {
+    const info = await api('/api/update');
+    applyUpdateInfo(info, silent);
+  } catch (e) {
+    if (!silent) {
+      $('update-status').textContent = `${formatVersionText()}\n检查更新失败：${e.code === 'NOT_FOUND' ? '电脑端仍是旧版，请重启最新 Windows Agent。' : e.message}`;
+    }
+  }
+}
+window.connectionUpdateProgress = (state, percent, message) => {
+  $('update-status').textContent = `${formatVersionText()}\n${message}`;
+  $('install-update-button').disabled = state === 'downloading';
+  if (state === 'error' || state === 'permission' || state === 'installing') toast(message, 8000);
+};
+$('update-button').onclick = () => { $('settings-button').click(); };
+$('check-update-button').onclick = () => checkForUpdate(false);
+$('install-update-button').onclick = () => {
+  if (!latestUpdate?.apk?.available) return toast('暂无可安装的新版本。');
+  try {
+    $('install-update-button').disabled = true;
+    installNativeUpdate(latestUpdate.apk.downloadPath, latestUpdate.apk.sha256);
+  } catch (e) {
+    $('install-update-button').disabled = false;
+    toast(e.message);
+  }
+};
+$('launch-login-mode').value = launchLoginRequired() ? 'launch' : 'remember';
+$('launch-login-mode').onchange = () => {
+  const req = $('launch-login-mode').value === 'launch';
+  setLaunchLoginRequired(req);
+  toast(req ? '已开启：每次启动应用输入账号密码，连接后断线静默重连。' : '已开启：记住本机设备，启动应用自动连接。');
+};
 $('devices-button').onclick = () => { send({ type: 'devices' }); $('devices-dialog').showModal(); };
-$('settings-button').onclick = () => { $('server-description').textContent = `电脑地址：${baseUrl() || '未设置'}\n设备：${device?.name || '未登录'}`; $('settings-dialog').showModal(); };
+$('settings-button').onclick = () => {
+  $('server-description').textContent = `电脑地址：${baseUrl() || '未设置'}\n设备：${device?.name || '未登录'}`;
+  $('launch-login-mode').value = launchLoginRequired() ? 'launch' : 'remember';
+  if (!latestUpdate) $('update-status').textContent = `${formatVersionText()}\n点击下方按钮检查更新。`;
+  $('settings-dialog').showModal();
+};
 $('forget-button').onclick = async () => {
   $('settings-dialog').close();
-  if (!await confirmAction('退出登录？', '清除本机记住的登录身份，下次需要重新输入密码。电脑上的旧授权可在设备管理中撤销。')) return;
-  workbench.reset(); disconnect(); forgetDevice(); device = null; session = null; restoreId = null; term?.dispose(); term = null; sessions = []; renderSessions(); refreshUi();
+  if (!await confirmAction('退出登录？', '清除本机记住的登录身份，下次需要重新输入账号密码。电脑上的旧授权可在设备管理中撤销。')) return;
+  workbench.reset(); disconnect(); forgetDevice(); clearSessionUnlocked(); device = null; session = null; restoreId = null; term?.dispose(); term = null; sessions = []; renderSessions(); refreshUi();
 };
 function networkChanged() {
   if(!wanted||!device)return;
@@ -581,6 +664,8 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 $('install-button').onclick = async () => { if (deferredInstall) { await deferredInstall.prompt(); deferredInstall = null; $('install-button').hidden = true; } };
 if (isNative) { $('server-field').hidden = false; $('server-url').value = baseUrl(); $('server-url').required = true; }
 else if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(() => {});
-if (location.hash.includes('pair=')) { history.replaceState(null, '', location.pathname); toast('新版使用固定密码登录，无需一次性配对码。'); }
+if (device?.name) $('device-name').value = device.name;
+if (savedUsername()) $('login-username').value = savedUsername();
+if (location.hash.includes('pair=')) { history.replaceState(null, '', location.pathname); toast('新版使用账号密码登录，无需一次性配对码。'); }
 setInterval(() => { if (inputPending.size && [...inputPending.values()].some(t => Date.now() - t > 15000)) { toast('有输入超过 15 秒未确认。请查看终端状态；不会自动重发。', 8000); inputPending.clear(); } }, 10000);
-refreshUi(); if (device) connect();
+refreshUi(); if (device && !needsLaunchLogin()) connect();

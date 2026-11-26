@@ -39,7 +39,7 @@ Write-Host "=== Building Connection Release $tag (Android versionCode $androidVe
 & $node 'scripts/check.mjs'
 if ($LASTEXITCODE -ne 0) { throw 'Syntax/asset check failed.' }
 if (!$SkipTests) {
-    & $node --test tests/ansi.test.mjs tests/auth.test.mjs tests/display.test.mjs tests/folders.test.mjs tests/input.test.mjs tests/preview.test.mjs tests/sessions.test.mjs tests/terminals.test.mjs
+    & $node --test tests/ansi.test.mjs tests/auth.test.mjs tests/display.test.mjs tests/folders.test.mjs tests/input.test.mjs tests/preview.test.mjs tests/sessions.test.mjs tests/terminals.test.mjs tests/update.test.mjs
     if ($LASTEXITCODE -ne 0) { throw 'Core unit tests failed.' }
 }
 

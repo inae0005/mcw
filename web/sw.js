@@ -1,4 +1,4 @@
-const CACHE = 'connection-shell-v13';
+const CACHE = 'connection-shell-v14';
 const SHELL = ['./', './styles.css', './workbench.css', './app.js', './identity.js', './display.js', './folders.js', './input.js', './terminals.js', './workbench.js', './drafts.js', './preview.js', './vendor/editor.js', './vendor/preview.js', './vendor/pdf.mjs', './vendor/pdf.worker.mjs', './vendor/katex.min.css', './vendor/xterm.js', './vendor/xterm.css', './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 SHELL.push('./icons.js','./ansi.js');
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL))); self.skipWaiting(); });

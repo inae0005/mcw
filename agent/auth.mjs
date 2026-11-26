@@ -55,9 +55,9 @@ export class AuthStore {
     this.pairing = null;
     return result;
   }
-  async login({ password, name, publicKey } = {}) {
+  async login({ username, password, name, publicKey } = {}) {
     if (!this.password) throw new AppError('PASSWORD_NOT_SET', '电脑还没有设置登录密码。', 503);
-    await this.password.verify(password);
+    await this.password.verify(password, username);
     return this.registerDevice({ name, publicKey, passwordId: this.password.id });
   }
   registerDevice({ name, publicKey, passwordId }) {

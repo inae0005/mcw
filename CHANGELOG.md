@@ -3,6 +3,16 @@
 All notable changes to **Connection** are documented in this file.
 Versioning follows [Semantic Versioning](https://semver.org/) (`MAJOR.MINOR.PATCH`), and Android `versionCode` increments monotonically with each release.
 
+## [0.7.0] - 2026-11-26
+
+### Added
+- **In-App Android APK Auto-Update**:
+  - Windows Agent now exposes `GET /api/update` and `GET /api/update/apk` (`agent/update.mjs`), serving release metadata and verified APK downloads over your private Tailscale HTTPS connection.
+  - Android client (`MainActivity.java` + `ApkUpdateProvider.java`) automatically checks for newer APKs after connecting, displays a topbar update badge and Settings update panel, streams downloads with progress feedback, verifies SHA-256 checksums strictly before installation, and hands off directly to the Android system installer.
+- **Username + Password Launch Authentication with Silent Reconnect**:
+  - Windows `Set-Password.cmd` (`agent/password.mjs`, `agent/auth.mjs`) now supports setting both a login username (optional, backward compatible) and a salted scrypt password.
+  - Mobile client defaults to requiring username + password on cold app launch (`sessionStorage` unlock), while keeping all in-session disconnects, Wi-Fi/5G handoffs, and background resumes 100% silent via P-256 hardware key challenge-response (configurable in Settings between launch-login and remember-device modes).
+
 ## [0.6.0] - 2026-11-26
 
 ### Added

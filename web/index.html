@@ -18,6 +18,7 @@
     <button id="sidebar-toggle" class="icon-button mobile-only" aria-label="展开或收起会话列表" aria-expanded="false" aria-controls="sidebar">☰</button>
     <a class="brand" href="#"><span class="brand-icon">&gt;_</span><span>Connection<small>你的电脑，随身终端</small></span></a>
     <span id="status" class="status" role="status">未连接</span>
+    <button id="update-button" class="small-button primary" hidden title="发现新版本，点击查看更新">新版</button>
     <button id="theme-toggle" class="small-button" title="切换深色或浅色主题">浅色</button>
     <button id="connect-button" class="small-button" hidden>连接</button>
     <button id="disconnect-button" class="small-button" hidden>断开</button>
@@ -45,9 +46,10 @@
           <h2>连接你的电脑</h2>
           <label id="server-field" hidden>电脑地址<input id="server-url" type="url" placeholder="https://电脑名.tailnet.ts.net" autocomplete="url"></label>
           <label>这台设备的名称<input id="device-name" maxlength="60" placeholder="例如：我的安卓手机" value="我的设备" required></label>
-          <label>登录密码<input id="login-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="输入电脑端设置的固定密码" required></label>
+          <label>用户名（电脑端已设置时填写）<input id="login-username" maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="未设置用户名可留空"></label>
+          <label>登录密码<input id="login-password" type="password" minlength="8" maxlength="128" autocomplete="current-password" autocapitalize="none" spellcheck="false" placeholder="输入电脑端设置的登录密码" required></label>
           <button class="primary full" id="pair-submit" type="submit">登录并连接 →</button>
-          <p class="footnote">首次输入密码后记住此设备，断线自动重连。手机和电脑仍需连接同一个 Tailscale 网络。</p>
+          <p class="footnote">启动应用时验证账号密码；连接后断网或切换网络自动静默重连，无需重复输入。可在设置中调整启动登录策略。</p>
         </form>
         <div id="paired-welcome" class="card" hidden><h2>已记住此设备</h2><p class="subtle">连接后选择已有会话，或者新建一个 PowerShell。</p><button id="welcome-connect" class="primary full">连接电脑 →</button></div>
       </section>
@@ -78,7 +80,7 @@
   <dialog id="terminal-menu"><h2>终端显示与操作</h2><p id="session-details" class="path-details"></p><label>终端字号<div class="font-controls"><button id="font-smaller" class="small-button" aria-label="缩小终端字体">A−</button><output id="font-value"></output><button id="font-larger" class="small-button" aria-label="放大终端字体">A＋</button><button id="font-reset" class="small-button">推荐字号</button></div></label><label>行宽<select id="terminal-width"><option value="auto">适应屏幕 · 按终端列数换行</option><option value="80">固定 80 列 · 左右滑动</option><option value="120">固定 120 列 · 左右滑动</option></select></label><p class="footnote">只有输入端可以调整远端列数。只读时保留对方的排版，可左右滑动；纯文本视图可以折行阅读。</p><div class="menu-actions"><button id="read-output">纯文本阅读 / 复制</button><button id="copy-button">复制终端选区</button><button id="stop-session" class="danger">结束当前会话</button></div><div class="dialog-actions"><button data-close="terminal-menu" class="primary">完成</button></div></dialog>
   <dialog id="output-dialog" class="output-dialog"><div class="dialog-heading"><h2>终端文本快照</h2><button data-close="output-dialog" class="small-button">关闭</button></div><p class="footnote">打开时的屏幕与滚动缓冲，自动折行。最多保留 3000 行缓冲，不是完整日志。</p><pre id="output-text" tabindex="0"></pre><div class="dialog-actions"><button id="refresh-output" class="small-button">刷新快照</button><button id="copy-output" class="primary">复制全部</button></div></dialog>
   <dialog id="devices-dialog"><h2>已授权设备</h2><p class="subtle">撤销后，该设备会立即断开，需要重新输入密码登录。</p><div id="device-list"></div><div class="dialog-actions"><button data-close="devices-dialog" class="primary">关闭</button></div></dialog>
-  <dialog id="settings-dialog"><h2>显示与连接设置</h2><label>界面主题<select id="theme-select"><option value="dark">深色 · One Dark 风格</option><option value="light">浅色 · 暖白与金黄</option></select></label><label id="mobile-input-field" hidden>手机输入方式<select id="mobile-input-mode"><option value="editor">编辑框输入 · 推荐</option><option value="direct">直接在终端输入</option></select></label><p class="footnote">手机默认点终端后在底部编辑框输入，确认候选词后发送。需要逐键操作 TUI 时可切换直接输入。</p><p id="server-description" class="path-details"></p><p class="footnote">退出登录只清除本机记录。可在设备管理中撤销旧授权。</p><button id="forget-button" class="small-button danger">退出登录 / 更换电脑</button><div class="dialog-actions"><button data-close="settings-dialog" class="primary">关闭</button></div></dialog>
+  <dialog id="settings-dialog"><h2>显示与连接设置</h2><label>界面主题<select id="theme-select"><option value="dark">深色 · One Dark 风格</option><option value="light">浅色 · 暖白与金黄</option></select></label><label id="mobile-input-field" hidden>手机输入方式<select id="mobile-input-mode"><option value="editor">编辑框输入 · 推荐</option><option value="direct">直接在终端输入</option></select></label><p class="footnote">手机默认点终端后在底部编辑框输入，确认候选词后发送。需要逐键操作 TUI 时可切换直接输入。</p><label>启动登录方式<select id="launch-login-mode"><option value="launch">每次启动应用输入账号密码（断线静默重连）</option><option value="remember">记住本机设备，启动时自动连接</option></select></label><p id="server-description" class="path-details"></p><p id="update-status" class="path-details">正在读取版本信息…</p><div class="menu-actions"><button id="check-update-button" type="button">检查更新</button><button id="install-update-button" type="button" class="primary" hidden>下载并安装新版 APK</button></div><p class="footnote">退出登录只清除本机记录。可在设备管理中撤销旧授权。</p><button id="forget-button" class="small-button danger">退出登录 / 更换电脑</button><div class="dialog-actions"><button data-close="settings-dialog" class="primary">关闭</button></div></dialog>
   <dialog id="confirm-dialog"><h2 id="confirm-title">确认操作</h2><p id="confirm-description" class="confirm-description"></p><div class="dialog-actions"><button id="confirm-no" class="small-button">取消</button><button id="confirm-yes" class="primary">确认</button></div></dialog>
   <script src="./vendor/xterm.js"></script>
   <script type="module" src="./app.js"></script>
